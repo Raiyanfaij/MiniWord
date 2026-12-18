@@ -1,0 +1,4 @@
+lib/arm64-v8a/libdlogbridge.so->acslogger.aar
+lib/armeabi-v7a/libdlogbridge.so->acslogger.aar
+lib/x86/libdlogbridge.so->acslogger.aar
+lib/x86_64/libdlogbridge.so->acslogger.aar

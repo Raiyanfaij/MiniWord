@@ -1,0 +1,20 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.faij.miniword.app-mergeDebugResources-33:/values-hdpi-v4/values-hdpi-v4.xml",
+            "map": [
+                {
+                    "source": "/data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/3b32672e680fa1c99f4a7bcff4d5c3f7/transformed/appcompat-1.8.0/res/values-hdpi-v4/values-hdpi-v4.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "6",
+                        "endColumns": "13",
+                        "endOffsets": "327"
+                    }
+                }
+            ]
+        }
+    ]
+}
