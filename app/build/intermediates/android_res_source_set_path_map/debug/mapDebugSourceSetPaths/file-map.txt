@@ -1,8 +1,0 @@
-com.faij.miniword.app-pngs-0 /storage/emulated/0/AndroidCSProjects/MiniWord/app/build/generated/res/pngs/debug
-com.faij.miniword.app-updated_navigation_xml-1 /storage/emulated/0/AndroidCSProjects/MiniWord/app/build/generated/updated_navigation_xml/debug
-com.faij.miniword.app-packageDebugResources-2 /storage/emulated/0/AndroidCSProjects/MiniWord/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
-com.faij.miniword.app-packageDebugResources-3 /storage/emulated/0/AndroidCSProjects/MiniWord/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
-com.faij.miniword.app-debug-4 /storage/emulated/0/AndroidCSProjects/MiniWord/app/build/intermediates/merged_res/debug/mergeDebugResources
-com.faij.miniword.app-debug-5 /storage/emulated/0/AndroidCSProjects/MiniWord/app/src/debug/res
-com.faij.miniword.app-main-6 /storage/emulated/0/AndroidCSProjects/MiniWord/app/src/main/res
-gradleHome-0 /data/data/com.acside/files/home/.gradle

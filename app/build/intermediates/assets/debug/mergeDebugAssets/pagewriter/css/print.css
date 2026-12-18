@@ -1,5 +1,0 @@
-/* print the editor's own pages 1:1; margins are already inside #editor */
-header,footer,#findBar,#sheets{display:none!important}
-html,body,#desk,#paper{display:block!important;height:auto!important;overflow:visible!important;background:#fff!important;padding:0!important;margin:0!important}
-#paper{zoom:1!important}
-*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
