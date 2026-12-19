@@ -45,7 +45,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun create(id: Int): Fragment = when (id) {
         R.id.home -> HomeFragment()
-        R.id.template -> ComingSoonFragment.of("Template")
+        R.id.template -> com.faij.miniword.template.TemplatesFragment()
         R.id.font -> com.faij.miniword.home.FontFragment()
         else -> ComingSoonFragment.of("Tutorial")
     }

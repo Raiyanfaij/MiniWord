@@ -19,6 +19,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.faij.miniword.databinding.ActivityEditorBinding
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.view.PixelCopy
+import com.faij.miniword.template.Supabase
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -30,6 +36,7 @@ class EditorActivity : AppCompatActivity() {
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingText: String? = null
+    private var publishStarted = false
     private val project: File by lazy {
         val name = intent.getStringExtra("file") ?: "doc_${System.currentTimeMillis()}.pwdoc"
         intent.putExtra("file", name)
@@ -65,6 +72,7 @@ class EditorActivity : AppCompatActivity() {
         _binding = ActivityEditorBinding.inflate(layoutInflater)
         setContentView(binding.root)
         supportActionBar?.hide()
+        Supabase.init(this)
 
         savedInstanceState?.getString("file")?.let { intent.putExtra("file", it) }
         val incoming = intent.data
@@ -93,6 +101,14 @@ class EditorActivity : AppCompatActivity() {
             settings.allowFileAccess = true
             addJavascriptInterface(Bridge(), "Android")
             webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String?) {
+                    // opened from "Post to Template": wait for fonts and pages, then take the preview
+                    if (intent.getBooleanExtra("publish", false) && !publishStarted) {
+                        publishStarted = true
+                        view.postDelayed({ capture() }, 2200)
+                    }
+                }
+
                 // never let outside pages load where the Android bridge is exposed
                 override fun shouldOverrideUrlLoading(
                     view: WebView, request: android.webkit.WebResourceRequest
@@ -244,6 +260,88 @@ class EditorActivity : AppCompatActivity() {
         if (cancel != null) dialog.setNegativeButton("বাতিল") { _, _ -> cancel() }
         dialog.show()
         return true
+    }
+
+    // ---- Post to Template: picture of page 1, a title, then upload ----
+
+    private fun capture() {
+        val web = binding.webView
+        web.evaluateJavascript("Snap.prepare()") { raw ->
+            val box = runCatching { org.json.JSONObject(raw) }.getOrNull()
+            if (box == null) {
+                toast("প্রিভিউ তৈরি করা যায়নি")
+                finish()
+            } else {
+                web.postDelayed({ shoot(box) }, 600)
+            }
+        }
+    }
+
+    private fun shoot(box: org.json.JSONObject) {
+        val web = binding.webView
+        val at = IntArray(2)
+        web.getLocationInWindow(at)
+        val x = box.getDouble("l").toInt().coerceIn(0, web.width - 1)
+        val y = box.getDouble("t").toInt().coerceIn(0, web.height - 1)
+        val w = box.getDouble("w").toInt().coerceAtMost(web.width - x).coerceAtLeast(1)
+        val h = box.getDouble("h").toInt().coerceAtMost(web.height - y).coerceAtLeast(1)
+        val shot = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val deliver = { ok: Boolean ->
+            web.evaluateJavascript("Snap.restore()", null)
+            if (ok) {
+                askTitle(shot)
+            } else {
+                toast("প্রিভিউ তৈরি করা যায়নি")
+                finish()
+            }
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            val area = Rect(at[0] + x, at[1] + y, at[0] + x + w, at[1] + y + h)
+            PixelCopy.request(
+                window, area, shot,
+                { code -> deliver(code == PixelCopy.SUCCESS) },
+                android.os.Handler(android.os.Looper.getMainLooper())
+            )
+        } else {
+            val full = Bitmap.createBitmap(web.width, web.height, Bitmap.Config.ARGB_8888)
+            web.draw(Canvas(full))
+            Canvas(shot).drawBitmap(full, -x.toFloat(), -y.toFloat(), null)
+            deliver(true)
+        }
+    }
+
+    private fun askTitle(shot: Bitmap) {
+        val input = android.widget.EditText(this)
+        input.setText(Projects.title(project))
+        input.setSelectAllOnFocus(true)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("টেমপ্লেটের টাইটেল")
+            .setView(input)
+            .setPositiveButton("পোস্ট করুন") { _, _ -> upload(input.text.toString(), shot) }
+            .setNegativeButton("বাতিল") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
+    }
+
+    private fun upload(title: String, shot: Bitmap) {
+        if (title.isBlank()) {
+            toast("টাইটেল দিন")
+            askTitle(shot)
+            return
+        }
+        toast("পোস্ট হচ্ছে…")
+        Thread {
+            val scaled = if (shot.width > 600) {
+                Bitmap.createScaledBitmap(shot, 600, shot.height * 600 / shot.width, true)
+            } else shot
+            val jpeg = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 82, jpeg)
+            val error = Supabase.publish(title, project.readBytes(), jpeg.toByteArray())
+            runOnUiThread {
+                toast(error ?: "টেমপ্লেটে পোস্ট হয়েছে ✅")
+                finish()
+            }
+        }.start()
     }
 
     private fun toast(message: String) =

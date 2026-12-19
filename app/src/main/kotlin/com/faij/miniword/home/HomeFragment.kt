@@ -20,6 +20,7 @@ import com.faij.miniword.databinding.FragmentHomeBinding
 import com.faij.miniword.databinding.ItemRecentFileBinding
 import com.faij.miniword.editor.EditorActivity
 import com.faij.miniword.editor.Projects
+import com.faij.miniword.template.Supabase
 import java.io.File
 
 class HomeFragment : Fragment() {
@@ -82,10 +83,23 @@ class HomeFragment : Fragment() {
     }
 
     private fun menu(anchor: View, file: File) = PopupMenu(requireContext(), anchor).apply {
+        menu.add("Post to Template")
         menu.add("Share")
         menu.add("Rename")
         menu.add("Delete")
         setOnMenuItemClickListener {
+            if (it.title == "Post to Template") {
+                Supabase.init(requireContext())
+                if (!Supabase.loggedIn) {
+                    Toast.makeText(context, "আগে Template ট্যাবে লগইন করুন", Toast.LENGTH_LONG).show()
+                } else {
+                    startActivity(
+                        Intent(requireContext(), EditorActivity::class.java)
+                            .putExtra("file", file.name).putExtra("publish", true)
+                    )
+                }
+                return@setOnMenuItemClickListener true
+            }
             if (it.title == "Share") {
                 share(file)
                 return@setOnMenuItemClickListener true
