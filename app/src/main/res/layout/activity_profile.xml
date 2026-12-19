@@ -1,0 +1,21 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:padding="8dp">
+        <TextView android:id="@+id/btnBack" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center" android:text="←" android:textSize="26sp" android:contentDescription="Back" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="প্রোফাইল" android:textSize="20sp" android:textStyle="bold" />
+        <TextView android:id="@+id/btnLogout" android:layout_width="wrap_content" android:layout_height="48dp" android:gravity="center" android:paddingHorizontal="12dp" android:text="লগআউট" android:textColor="#C62828" android:textStyle="bold" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal" android:paddingHorizontal="16dp">
+        <TextView android:id="@+id/tvAvatar" android:layout_width="72dp" android:layout_height="72dp" android:background="@drawable/bg_avatar" android:gravity="center" android:textColor="#FFFFFF" android:textSize="32sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tvEmail" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="#666666" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="8dp">
+            <EditText android:id="@+id/etChannel" android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1" android:hint="চ্যানেলের নাম" android:inputType="textPersonName" android:maxLines="1" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnSaveChannel" android:layout_width="wrap_content" android:layout_height="52dp" android:layout_marginStart="8dp" android:text="সেভ" />
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="আমার টেমপ্লেট  (এডিট বা মুছতে চেপে ধরুন)" android:textStyle="bold" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/recycler" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp" android:clipToPadding="false" />
+        <TextView android:id="@+id/tvEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="center" android:padding="32dp" android:visibility="gone" />
+        <ProgressBar android:id="@+id/progress" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|center_horizontal" android:layout_margin="12dp" android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

@@ -32,11 +32,14 @@ class TemplateDetailActivity : AppCompatActivity() {
         }
         val t = Template(
             intent.getStringExtra("id").orEmpty(), intent.getStringExtra("title").orEmpty(),
-            intent.getStringExtra("author").orEmpty(), intent.getStringExtra("userId").orEmpty(),
-            intent.getStringExtra("docPath").orEmpty(), intent.getStringExtra("previewPath").orEmpty()
+            intent.getStringExtra("channel").orEmpty(), intent.getStringExtra("userId").orEmpty(),
+            intent.getStringExtra("docPath").orEmpty(), intent.getStringExtra("previewPath").orEmpty(),
+            intent.getBooleanExtra("isPublic", true), intent.getIntExtra("downloads", 0)
         )
         binding.tvTitle.text = t.title
-        binding.tvAuthor.text = "পোস্ট করেছেন: ${t.author}"
+        binding.tvAuthor.text = "চ্যানেল: ${t.channel}"
+        binding.tvAuthor.setOnClickListener { TemplateUi.openChannel(this, t.userId, t.channel) }
+        binding.tvStats.text = TemplateUi.stats(t)
         Previews.load(t.previewPath, binding.ivPreview)
         binding.btnBack.setOnClickListener { finish() }
         binding.btnDownload.setOnClickListener { download(t) }
@@ -66,6 +69,7 @@ class TemplateDetailActivity : AppCompatActivity() {
                 File(Projects.dir(this), "doc_${System.currentTimeMillis()}.pwdoc")
                     .also { Projects.write(it, doc.toString()) }
             }.getOrNull()
+            if (file != null) Supabase.countDownload(t.id)
             runOnUiThread {
                 busy(false)
                 if (file == null) {

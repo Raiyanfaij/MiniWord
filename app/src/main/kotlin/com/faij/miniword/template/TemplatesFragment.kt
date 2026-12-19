@@ -11,25 +11,51 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.faij.miniword.databinding.FragmentTemplatesBinding
-import com.faij.miniword.databinding.ItemTemplateBinding
 
 class TemplatesFragment : Fragment() {
 
     private var binding: FragmentTemplatesBinding? = null
-    private val items = ArrayList<Template>()
     private val handler = Handler(Looper.getMainLooper())
-    private val adapter = GridAdapter()
-    private var query = ""
-    private var loading = false
-    private var more = true
-    private var generation = 0
-    private val search = Runnable { reload() }
+    private val search = Runnable { pager.reload(binding?.etSearch?.text?.toString()?.trim().orEmpty()) }
+    private var signupMode = false
+
+    private val pager: TemplatePager = TemplatePager(
+        { block -> activity?.runOnUiThread { block() } }, null,
+        object : TemplatePager.Listener {
+            override fun onReset() {
+                adapter.notifyDataSetChanged()
+                binding?.tvEmpty?.visibility = View.GONE
+            }
+
+            override fun onLoading(on: Boolean) {
+                binding?.progress?.visibility = if (on) View.VISIBLE else View.GONE
+            }
+
+            override fun onAdded(start: Int, count: Int) = adapter.notifyItemRangeInserted(start, count)
+
+            override fun onFinished(empty: Boolean) {
+                val b = binding ?: return
+                b.tvEmpty.visibility = if (empty) View.VISIBLE else View.GONE
+                val q = pager.query
+                b.tvEmpty.text = if (q.isEmpty()) "এখনো কোনো টেমপ্লেট নেই" else "“$q” পাওয়া যায়নি"
+            }
+
+            override fun onFailed() {
+                if (!Supabase.loggedIn) render() else toast("লোড করা যায়নি, ইন্টারনেট দেখুন")
+            }
+        }
+    )
+
+    private val adapter: TemplateGridAdapter = TemplateGridAdapter(
+        pager.items, true,
+        { t -> TemplateUi.openDetail(requireContext(), t) },
+        { t -> TemplateUi.openChannel(requireContext(), t.userId, t.channel) }
+    )
 
     override fun onCreateView(i: LayoutInflater, c: ViewGroup?, s: Bundle?): View =
         FragmentTemplatesBinding.inflate(i, c, false).also { binding = it }.root
@@ -41,12 +67,12 @@ class TemplatesFragment : Fragment() {
         b.recycler.adapter = adapter
         b.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
-                if (dy > 0 && !rv.canScrollVertically(1)) loadMore()
+                if (dy > 0 && !rv.canScrollVertically(1)) pager.loadMore()
             }
         })
-        b.btnLogin.setOnClickListener { auth(false) }
-        b.btnSignup.setOnClickListener { auth(true) }
-        b.btnAccount.setOnClickListener { accountMenu(it) }
+        b.btnLogin.setOnClickListener { if (signupMode) setMode(false) else auth(false) }
+        b.btnSignup.setOnClickListener { if (!signupMode) setMode(true) else auth(true) }
+        b.btnAccount.setOnClickListener { startActivity(Intent(requireContext(), ProfileActivity::class.java)) }
         b.etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(t: CharSequence?, a: Int, c: Int, d: Int) {}
             override fun onTextChanged(t: CharSequence?, a: Int, c: Int, d: Int) {}
@@ -58,7 +84,7 @@ class TemplatesFragment : Fragment() {
         b.etSearch.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_SEARCH) {
                 handler.removeCallbacks(search)
-                reload()
+                search.run()
                 true
             } else false
         }
@@ -67,12 +93,12 @@ class TemplatesFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        refreshIfDirty()
+        refreshIfNeeded()
     }
 
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
-        if (!hidden) refreshIfDirty()
+        if (!hidden) refreshIfNeeded()
     }
 
     override fun onDestroyView() {
@@ -81,83 +107,74 @@ class TemplatesFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private fun refreshIfDirty() {
-        if (binding != null && Supabase.dirty && Supabase.loggedIn) {
-            Supabase.dirty = false
-            reload()
+    private fun refreshIfNeeded() {
+        if (binding == null) return
+        if (!Supabase.loggedIn) {
+            render()
+        } else {
+            showAvatar()
+            if (Supabase.dirty) {
+                Supabase.dirty = false
+                pager.reload()
+            }
         }
     }
 
-    /** Shows the login form or the list, depending on whether someone is signed in. */
+    /** Login form when signed out, the list when signed in. */
     private fun render() {
         val b = binding ?: return
         val inside = Supabase.loggedIn
         b.authGroup.visibility = if (inside) View.GONE else View.VISIBLE
         b.listGroup.visibility = if (inside) View.VISIBLE else View.GONE
-        if (inside && items.isEmpty() && !loading) reload()
-        if (!inside) {
-            generation++
-            items.clear()
-            adapter.notifyDataSetChanged()
-            loading = false
+        if (inside) {
+            showAvatar()
+            if (pager.items.isEmpty()) pager.reload()
+        } else {
+            pager.reset()
         }
     }
 
-    private fun reload() {
+    /** The round profile button shows the first letter of the channel name. */
+    private fun showAvatar() {
         val b = binding ?: return
-        generation++
-        items.clear()
-        adapter.notifyDataSetChanged()
-        more = true
-        loading = false
-        query = b.etSearch.text.toString().trim()
-        b.tvEmpty.visibility = View.GONE
-        loadMore()
+        fun letter() = (Supabase.channel ?: Supabase.email ?: "?").trim().take(1).uppercase()
+        b.btnAccount.text = letter()
+        if (Supabase.channel == null) {
+            Thread {
+                Supabase.loadProfile()
+                activity?.runOnUiThread { binding?.btnAccount?.text = letter() }
+            }.start()
+        }
     }
 
-    private fun loadMore() {
-        if (loading || !more) return
-        loading = true
-        val gen = generation
-        val q = query
-        val offset = items.size
-        binding?.progress?.visibility = View.VISIBLE
-        Thread {
-            val result = Supabase.list(q, offset)
-            activity?.runOnUiThread {
-                val b = binding ?: return@runOnUiThread
-                if (gen != generation) return@runOnUiThread
-                loading = false
-                b.progress.visibility = View.GONE
-                if (result == null) {
-                    if (!Supabase.loggedIn) render() else toast("লোড করা যায়নি, ইন্টারনেট দেখুন")
-                    return@runOnUiThread
-                }
-                val start = items.size
-                items.addAll(result)
-                more = result.size >= Supabase.PAGE
-                adapter.notifyItemRangeInserted(start, result.size)
-                b.tvEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-                b.tvEmpty.text = if (q.isEmpty()) "এখনো কোনো টেমপ্লেট নেই" else "“$q” পাওয়া যায়নি"
-            }
-        }.start()
+    private fun setMode(signup: Boolean) {
+        val b = binding ?: return
+        signupMode = signup
+        b.etChannel.visibility = if (signup) View.VISIBLE else View.GONE
+        b.btnLogin.text = if (signup) "← লগইনে ফিরুন" else "লগইন"
+        b.btnSignup.text = if (signup) "অ্যাকাউন্ট খুলুন" else "নতুন অ্যাকাউন্ট খুলুন"
+        b.tvAuthMsg.text = ""
     }
 
     private fun auth(signUp: Boolean) {
         val b = binding ?: return
         val email = b.etEmail.text.toString().trim()
         val password = b.etPassword.text.toString()
-        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            b.tvAuthMsg.text = "সঠিক ইমেইল দিন"
-            return
+        val channel = b.etChannel.text.toString().trim()
+        val problem = when {
+            !Patterns.EMAIL_ADDRESS.matcher(email).matches() -> "সঠিক ইমেইল দিন"
+            password.length < 6 -> "পাসওয়ার্ড কমপক্ষে ৬ অক্ষর হতে হবে"
+            signUp && (channel.length < 2 || channel.length > 30) -> "চ্যানেলের নাম ২ থেকে ৩০ অক্ষরের হতে হবে"
+            else -> null
         }
-        if (password.length < 6) {
-            b.tvAuthMsg.text = "পাসওয়ার্ড কমপক্ষে ৬ অক্ষর হতে হবে"
+        if (problem != null) {
+            b.tvAuthMsg.text = problem
             return
         }
         busy(true)
         Thread {
-            val error = if (signUp) Supabase.signUp(email, password) else Supabase.signIn(email, password)
+            val error = if (signUp) Supabase.signUp(email, password, channel) else Supabase.signIn(email, password)
+            if (error == null) Supabase.loadProfile()
             activity?.runOnUiThread {
                 val v = binding ?: return@runOnUiThread
                 busy(false)
@@ -165,10 +182,12 @@ class TemplatesFragment : Fragment() {
                     null -> {
                         v.etPassword.text.clear()
                         v.tvAuthMsg.text = ""
+                        setMode(false)
                         render()
                     }
                     "CONFIRM" -> {
                         v.tvAuthMsg.text = "আপনার ইমেইলে একটি কনফার্মেশন লিংক পাঠানো হয়েছে। কনফার্ম করে লগইন করুন।"
+                        setMode(false)
                     }
                     else -> {
                         v.tvAuthMsg.text = error
@@ -185,42 +204,5 @@ class TemplatesFragment : Fragment() {
         b.authProgress.visibility = if (on) View.VISIBLE else View.GONE
     }
 
-    private fun accountMenu(anchor: View) {
-        val menu = PopupMenu(requireContext(), anchor)
-        menu.menu.add(Supabase.email ?: "")
-        menu.menu.add("লগআউট")
-        menu.setOnMenuItemClickListener {
-            if (it.title == "লগআউট") {
-                Supabase.signOut()
-                render()
-            }
-            true
-        }
-        menu.show()
-    }
-
     private fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-
-    private inner class GridAdapter : RecyclerView.Adapter<Holder>() {
-        override fun getItemCount() = items.size
-
-        override fun onCreateViewHolder(parent: ViewGroup, type: Int) =
-            Holder(ItemTemplateBinding.inflate(layoutInflater, parent, false))
-
-        override fun onBindViewHolder(holder: Holder, position: Int) {
-            val t = items[position]
-            holder.item.tvTitle.text = t.title
-            Previews.load(t.previewPath, holder.item.ivPreview)
-            holder.item.root.setOnClickListener {
-                startActivity(
-                    Intent(requireContext(), TemplateDetailActivity::class.java)
-                        .putExtra("id", t.id).putExtra("title", t.title).putExtra("author", t.author)
-                        .putExtra("userId", t.userId).putExtra("docPath", t.docPath)
-                        .putExtra("previewPath", t.previewPath)
-                )
-            }
-        }
-    }
-
-    private class Holder(val item: ItemTemplateBinding) : RecyclerView.ViewHolder(item.root)
 }

@@ -10,8 +10,8 @@ import java.net.URLEncoder
 import java.util.UUID
 
 class Template(
-    val id: String, val title: String, val author: String,
-    val userId: String, val docPath: String, val previewPath: String
+    val id: String, val title: String, val channel: String, val userId: String,
+    val docPath: String, val previewPath: String, val isPublic: Boolean, val downloads: Int
 )
 
 /** Talks to Supabase over plain HTTPS (no extra library): login, template list, upload, download. */
@@ -43,6 +43,7 @@ object Supabase {
 
     val email: String? get() = p().getString("email", null)
     val userId: String? get() = p().getString("uid", null)
+    val channel: String? get() = p().getString("channel", null)
     val loggedIn: Boolean get() = !p().getString("refresh", null).isNullOrEmpty()
 
     // ---------- HTTP ----------
@@ -137,11 +138,10 @@ object Supabase {
     }
 
     /** null = signed in, "CONFIRM" = confirmation email sent, otherwise an error message. */
-    fun signUp(email: String, password: String): String? {
-        val r = call(
-            "POST", "/auth/v1/signup",
-            json("email" to email, "password" to password), "application/json", null, emptyMap()
-        )
+    fun signUp(email: String, password: String, channel: String): String? {
+        val body = JSONObject().put("email", email).put("password", password)
+            .put("data", JSONObject().put("channel_name", channel))
+        val r = call("POST", "/auth/v1/signup", body.toString().toByteArray(), "application/json", null, emptyMap())
         if (!r.ok) return message(r)
         val j = JSONObject(r.text)
         if (!j.has("access_token")) return "CONFIRM"
@@ -171,22 +171,90 @@ object Supabase {
 
     // ---------- templates ----------
 
-    fun list(query: String, offset: Int): List<Template>? {
-        var path = "/rest/v1/templates?select=id,title,author_name,user_id,doc_path,preview_path" +
-            "&order=created_at.desc&limit=$PAGE&offset=$offset"
+    private fun parse(o: JSONObject) = Template(
+        o.getString("id"), o.getString("title"),
+        o.optJSONObject("profiles")?.optString("channel_name").orEmpty(),
+        o.getString("user_id"), o.getString("doc_path"), o.getString("preview_path"),
+        o.optBoolean("is_public", true), o.optInt("download_count", 0)
+    )
+
+    /** Public templates plus my own private ones (the database decides). [owner] limits to one channel. */
+    fun list(query: String, offset: Int, owner: String? = null): List<Template>? {
+        var path = "/rest/v1/templates?select=id,title,user_id,doc_path,preview_path,is_public,download_count," +
+            "profiles(channel_name)&order=created_at.desc&limit=$PAGE&offset=$offset"
+        if (owner != null) path += "&user_id=eq.$owner"
         if (query.isNotBlank()) {
             path += "&title=ilike." + URLEncoder.encode("*${query.trim()}*", "UTF-8").replace("+", "%20")
         }
         val r = api("GET", path)
         if (!r.ok) return null
         val a = JSONArray(r.text)
-        return List(a.length()) { i ->
-            val o = a.getJSONObject(i)
-            Template(
-                o.getString("id"), o.getString("title"), o.optString("author_name"),
-                o.getString("user_id"), o.getString("doc_path"), o.getString("preview_path")
-            )
+        return List(a.length()) { i -> parse(a.getJSONObject(i)) }
+    }
+
+    // ---------- channel ----------
+
+    /** Reads my channel name (creating a channel if the account somehow has none). */
+    fun loadProfile(): String? {
+        val uid = userId ?: return null
+        val r = api("GET", "/rest/v1/profiles?select=channel_name&user_id=eq.$uid")
+        if (!r.ok) return channel
+        val a = JSONArray(r.text)
+        if (a.length() > 0) {
+            val name = a.getJSONObject(0).getString("channel_name")
+            p().edit().putString("channel", name).apply()
+            return name
         }
+        val base = (email ?: "channel").substringBefore('@').trim().take(24).let { if (it.length < 2) "channel" else it }
+        for (i in 0 until 3) {
+            val name = if (i == 0) base else base + "_" + UUID.randomUUID().toString().take(4)
+            val ins = api(
+                "POST", "/rest/v1/profiles",
+                JSONObject().put("user_id", uid).put("channel_name", name).toString().toByteArray(),
+                "application/json", mapOf("Prefer" to "return=minimal")
+            )
+            if (ins.ok) {
+                p().edit().putString("channel", name).apply()
+                return name
+            }
+        }
+        return null
+    }
+
+    fun updateChannel(name: String): String? {
+        val n = name.trim()
+        if (n.length < 2 || n.length > 30) return "চ্যানেলের নাম ২ থেকে ৩০ অক্ষরের হতে হবে"
+        val r = api(
+            "POST", "/rest/v1/rpc/update_channel_name",
+            JSONObject().put("p_name", n).toString().toByteArray(), "application/json"
+        )
+        if (r.code == 409 || r.text.contains("duplicate", true)) return "এই নামটি আগে থেকেই আছে, অন্য নাম দিন"
+        if (!r.ok) return message(r)
+        p().edit().putString("channel", n).apply()
+        dirty = true
+        return null
+    }
+
+    // ---------- template actions ----------
+
+    fun updateTemplate(id: String, title: String, isPublic: Boolean): String? {
+        val r = api(
+            "POST", "/rest/v1/rpc/update_template",
+            JSONObject().put("p_id", id).put("p_title", title.trim()).put("p_public", isPublic).toString().toByteArray(),
+            "application/json"
+        )
+        if (!r.ok) return message(r)
+        dirty = true
+        return null
+    }
+
+    /** Adds one to the download counter (best effort). */
+    fun countDownload(id: String) {
+        api(
+            "POST", "/rest/v1/rpc/increment_download",
+            JSONObject().put("p_id", id).toString().toByteArray(), "application/json"
+        )
+        dirty = true
     }
 
     fun download(path: String): ByteArray? {
@@ -195,7 +263,7 @@ object Supabase {
     }
 
     /** Uploads the document and its preview, then adds the row. Returns null on success. */
-    fun publish(title: String, doc: ByteArray, preview: ByteArray): String? {
+    fun publish(title: String, isPublic: Boolean, doc: ByteArray, preview: ByteArray): String? {
         val uid = userId ?: return "আগে লগইন করুন"
         if (doc.size > MAX_DOC) return "ফাইলটি বড় (সর্বোচ্চ ৫ MB)"
         val id = UUID.randomUUID().toString()
@@ -216,6 +284,7 @@ object Supabase {
         }
         val row = JSONObject().put("id", id).put("title", title.trim())
             .put("doc_path", docPath).put("preview_path", previewPath).put("size_bytes", doc.size)
+            .put("is_public", isPublic)
         val ins = api(
             "POST", "/rest/v1/templates", row.toString().toByteArray(), "application/json",
             mapOf("Prefer" to "return=minimal")

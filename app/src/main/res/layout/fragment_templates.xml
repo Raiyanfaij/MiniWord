@@ -4,6 +4,7 @@
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Template" android:textSize="26sp" android:textStyle="bold" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:layout_marginVertical="12dp" android:text="টেমপ্লেট দেখতে, ব্যবহার করতে ও পোস্ট করতে ইমেইল দিয়ে লগইন করুন" />
             <EditText android:id="@+id/etEmail" android:layout_width="match_parent" android:layout_height="52dp" android:hint="ইমেইল" android:inputType="textEmailAddress" android:maxLines="1" android:autofillHints="emailAddress" />
+            <EditText android:id="@+id/etChannel" android:layout_width="match_parent" android:layout_height="52dp" android:hint="আপনার চ্যানেলের নাম (২–৩০ অক্ষর)" android:inputType="textPersonName" android:maxLines="1" android:visibility="gone" />
             <EditText android:id="@+id/etPassword" android:layout_width="match_parent" android:layout_height="52dp" android:hint="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" android:inputType="textPassword" android:maxLines="1" android:autofillHints="password" />
             <TextView android:id="@+id/tvAuthMsg" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginVertical="8dp" android:textColor="#C62828" />
             <com.google.android.material.button.MaterialButton android:id="@+id/btnLogin" android:layout_width="match_parent" android:layout_height="56dp" android:text="লগইন" />
@@ -14,7 +15,7 @@
     <LinearLayout android:id="@+id/listGroup" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:visibility="gone">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:padding="8dp">
             <EditText android:id="@+id/etSearch" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:hint="টাইটেল দিয়ে খুঁজুন" android:inputType="text" android:maxLines="1" android:imeOptions="actionSearch" />
-            <TextView android:id="@+id/btnAccount" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center" android:text="⋮" android:textSize="24sp" android:contentDescription="Account" />
+            <TextView android:id="@+id/btnAccount" android:layout_width="42dp" android:layout_height="42dp" android:layout_marginStart="8dp" android:background="@drawable/bg_avatar" android:gravity="center" android:text="?" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" android:contentDescription="Profile" />
         </LinearLayout>
         <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
             <androidx.recyclerview.widget.RecyclerView android:id="@+id/recycler" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp" android:clipToPadding="false" />

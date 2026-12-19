@@ -311,24 +311,13 @@ class EditorActivity : AppCompatActivity() {
     }
 
     private fun askTitle(shot: Bitmap) {
-        val input = android.widget.EditText(this)
-        input.setText(Projects.title(project))
-        input.setSelectAllOnFocus(true)
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("টেমপ্লেটের টাইটেল")
-            .setView(input)
-            .setPositiveButton("পোস্ট করুন") { _, _ -> upload(input.text.toString(), shot) }
-            .setNegativeButton("বাতিল") { _, _ -> finish() }
-            .setOnCancelListener { finish() }
-            .show()
+        com.faij.miniword.template.TemplateUi.ask(
+            this, "টেমপ্লেট পোস্ট করুন", Projects.title(project), true, "পোস্ট করুন",
+            onCancel = { finish() }
+        ) { title, isPublic -> upload(title, isPublic, shot) }
     }
 
-    private fun upload(title: String, shot: Bitmap) {
-        if (title.isBlank()) {
-            toast("টাইটেল দিন")
-            askTitle(shot)
-            return
-        }
+    private fun upload(title: String, isPublic: Boolean, shot: Bitmap) {
         toast("পোস্ট হচ্ছে…")
         Thread {
             val scaled = if (shot.width > 600) {
@@ -336,7 +325,7 @@ class EditorActivity : AppCompatActivity() {
             } else shot
             val jpeg = ByteArrayOutputStream()
             scaled.compress(Bitmap.CompressFormat.JPEG, 82, jpeg)
-            val error = Supabase.publish(title, project.readBytes(), jpeg.toByteArray())
+            val error = Supabase.publish(title, isPublic, project.readBytes(), jpeg.toByteArray())
             runOnUiThread {
                 toast(error ?: "টেমপ্লেটে পোস্ট হয়েছে ✅")
                 finish()
