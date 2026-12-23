@@ -50,6 +50,6 @@ frame.onpointerdown=e=>{e.preventDefault();frame.setPointerCapture(e.pointerId);
  drag={size:e.target.tagName=='I',x:e.clientX,y:e.clientY,l:o.offsetLeft,t:o.offsetTop,w:o.offsetWidth,h:o.offsetHeight,z:Obj.zoom()}};
 frame.onpointermove=e=>{if(!drag)return;const o=Obj.el,dx=(e.clientX-drag.x)/drag.z,dy=(e.clientY-drag.y)/drag.z;
  if(!drag.size)Obj.place(o,drag.l+dx,drag.t+dy);
- else{const w=Math.max(20,Math.min(drag.w+dx,ed.offsetWidth-drag.l));o.style.width=w+'px';o.style.height=(o.dataset.shape?Math.max(10,drag.h+dy):w*drag.h/drag.w)+'px'}
+ else{const w=Math.max(20,Math.min(drag.w+dx,ed.offsetWidth-drag.l));o.style.width=w+'px';const hh=(o.dataset.shape?Math.max(10,drag.h+dy):w*drag.h/drag.w)+'px';if(o.classList.contains('tbox')){o.style.minHeight=hh;o.style.height='auto'}else o.style.height=hh}
  Obj.draw()};
 frame.onpointerup=frame.onpointercancel=()=>{if(drag){drag=null;Obj.done()}};

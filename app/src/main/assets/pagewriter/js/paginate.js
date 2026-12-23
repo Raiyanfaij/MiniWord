@@ -5,9 +5,9 @@ const Pager={GAP:20,timer:0,composing:false,
  clean(root){root.querySelectorAll('.gap').forEach(g=>{const p=g.parentNode;g.remove();p.normalize()});
   root.querySelectorAll('.cols[data-cont]').forEach(c=>{const prev=c.previousElementSibling;if(prev&&prev.classList.contains('cols')){prev.append(...c.childNodes);c.remove()}else c.removeAttribute('data-cont')});return root},
  caret(){const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return null;
-  const pt=(n,o)=>{let b=n.nodeType==1?n:n.parentNode;b=b.closest('p,h1,h2,h3,li,td,div')||ed;const r=document.createRange();r.setStart(b,0);r.setEnd(n,o);return[b,r.toString().length,n,o]};
+  const pt=(n,o)=>{let b=n.nodeType==1?n:n.parentNode;b=b.closest('p,h1,h2,h3,li,td,div')||ed;if(n.nodeType==1){let k=o;for(let i=0;i<o;i++){const c=n.childNodes[i];if(c&&c.classList&&c.classList.contains('gap'))k--}return[b,-1,n,k]}const r=document.createRange();r.setStart(b,0);r.setEnd(n,o);return[b,r.toString().length,n,o]};
   return[pt(s.anchorNode,s.anchorOffset),pt(s.focusNode,s.focusOffset)]},
- restore(c){if(!c)return;const find=([b,len,n,o])=>{if(!len)return n.isConnected?[n,o]:[b,0];const w=document.createTreeWalker(b,4);let t;while(t=w.nextNode()){if(len<=t.length)return[t,len];len-=t.length}return[b,b.childNodes.length]};
+ restore(c){if(!c)return;const find=([b,len,n,o])=>{if(len<0)return n.isConnected?[n,Math.min(o,n.childNodes.length)]:[b,0];if(!len)return n.isConnected?[n,o]:[b,0];const w=document.createTreeWalker(b,4);let t;while(t=w.nextNode()){if(len<=t.length)return[t,len];len-=t.length}return[b,b.childNodes.length]};
   try{getSelection().setBaseAndExtent(...find(c[0]),...find(c[1]))}catch(e){}},
  run(){if(this.printing)return;const c=this.caret(),desk=$('#desk'),top=desk.scrollTop;this.clean(ed);
   const {h}=Page.dims(),m=Page.cfg.m,H=Page.px(h),mt=Page.px(m.top),mb=Page.px(m.bottom),stride=H+this.GAP,room=H-mt-mb;

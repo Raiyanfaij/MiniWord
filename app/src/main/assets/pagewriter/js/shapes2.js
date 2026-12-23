@@ -11,7 +11,7 @@ document.head.append(css);frame.insertAdjacentHTML('beforeend','<b>✥</b>');
 const paint=Obj.paint.bind(Obj);
 Obj.paint=function(){const o=this.el;if(o.tagName=='IMG')return paint();const d=o.dataset;o.style.backgroundImage=`url("${this.src(d.shape,d.line,d.fill,d.w)}")`};
 Obj.addBox=function(k){const o=document.createElement('div');o.className='obj tbox';o.contentEditable='true';
- Object.assign(o.dataset,{shape:k,line:'#1d4e89',fill:'none',w:2});o.style.cssText=`width:200px;height:120px`;o.innerHTML='<p>Text</p>';
+ Object.assign(o.dataset,{shape:k,line:'#1d4e89',fill:'none',w:2});o.style.cssText=`width:200px;min-height:120px`;o.innerHTML='<p>Text</p>';
  History.push();ed.prepend(o);this.paint.call({el:o,src:this.src.bind(this)});
  const d=$('#desk').getBoundingClientRect();this.place(o,(ed.offsetWidth-200)/2,(d.top+d.height/3-ed.getBoundingClientRect().top)/this.zoom());
  this.select(o);this.done();const r=document.createRange();r.selectNodeContents(o.firstChild);const s=getSelection();s.removeAllRanges();s.addRange(r);o.focus()};
@@ -32,11 +32,11 @@ $('#insert').prepend(menu('Text box…',k=>Obj.addBox(k)),menu('More shapes…',
 // header, footer, page numbers, watermark: drawn on every page, never saved in the text
 const clean=Pager.clean.bind(Pager);Pager.clean=root=>{root.querySelectorAll('.hf').forEach(x=>x.remove());return clean(root)};
 const run=Pager.run.bind(Pager);
-Pager.run=function(){run();ed.querySelectorAll('.hf').forEach(x=>x.remove());const h=Page.cfg.hf||{};$('#sheets').classList.toggle('nonum',!!h.num);if(!(h.header||h.footer||h.num||h.wm))return;
+Pager.run=function(){ed.querySelectorAll('.tbox').forEach(o=>{const h=o.style.height;if(h&&h!='auto'){o.style.minHeight=h;o.style.height='auto'}});run();ed.querySelectorAll('.hf').forEach(x=>x.remove());const h=Page.cfg.hf||{};$('#sheets').classList.toggle('nonum',!!h.num);if(!(h.header||h.footer||h.num||h.wm))return;
  const pages=$('#sheets').children.length,s=Obj.stride(),H=Page.px(Page.dims().h),m=Page.cfg.m,left=Page.px(m.left),width=ed.offsetWidth-left-Page.px(m.right);
  const row=(y,l,c,r,cls='')=>{const d=document.createElement('div');d.className='hf '+cls;d.contentEditable='false';d.style.cssText=`left:${left}px;width:${width}px;top:${y}px`;d.innerHTML=[l,c,r].map((t,i)=>`<span style="text-align:${['left','center','right'][i]}"></span>`).join('');
   [...d.children].forEach((x,i)=>x.textContent=[l,c,r][i]);ed.append(d)};
- for(let i=0;i<pages;i++){const n=h.num=='xy'?`Page ${i+1} of ${pages}`:String(i+1),slot={l:0,c:1,r:2,xy:1}[h.num],f=[ '',h.footer||'','' ];
+ for(let i=0;i<pages;i++){const bn=x=>h.digits=='bn'?String(x).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]):String(x),n=h.num=='xy'?(h.digits=='bn'?`পৃষ্ঠা ${bn(i+1)} / ${bn(pages)}`:`Page ${i+1} of ${pages}`):bn(i+1),slot={l:0,c:1,r:2,xy:1}[h.num],f=[ '',h.footer||'','' ];
   if(h.header)row(i*s+Math.max(4,Page.px(m.top)/2-8),'',h.header,'');
   if(slot!=undefined)f[slot]=f[slot]?f[slot]+'   '+n:n;
   if(h.footer||slot!=undefined)row(i*s+H-Math.max(16,Page.px(m.bottom)/2+8),...f);

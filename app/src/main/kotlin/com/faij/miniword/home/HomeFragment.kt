@@ -66,13 +66,14 @@ class HomeFragment : Fragment() {
         binding?.txtNoRecentFiles?.visibility = if (adapter.files.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    private fun share(file: File) {
+    private fun share(file: File, asHtml: Boolean) {
         runCatching {
             val context = requireContext()
             val uri = FileProvider.getUriForFile(
-                context, "${context.packageName}.files", Projects.toHtml(context, file)
+                context, "${context.packageName}.files",
+                if (asHtml) Projects.toHtml(context, file) else Projects.toPwdoc(context, file)
             )
-            val send = Intent(Intent.ACTION_SEND).setType("text/html")
+            val send = Intent(Intent.ACTION_SEND).setType(if (asHtml) "text/html" else "application/octet-stream")
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             send.clipData = ClipData.newRawUri("", uri)
@@ -84,7 +85,8 @@ class HomeFragment : Fragment() {
 
     private fun menu(anchor: View, file: File) = PopupMenu(requireContext(), anchor).apply {
         menu.add("Post to Template")
-        menu.add("Share")
+        menu.add("Share project (.pwdoc)")
+        menu.add("Share as web page (HTML)")
         menu.add("Rename")
         menu.add("Delete")
         setOnMenuItemClickListener {
@@ -100,8 +102,8 @@ class HomeFragment : Fragment() {
                 }
                 return@setOnMenuItemClickListener true
             }
-            if (it.title == "Share") {
-                share(file)
+            if (it.title == "Share project (.pwdoc)" || it.title == "Share as web page (HTML)") {
+                share(file, it.title == "Share as web page (HTML)")
                 return@setOnMenuItemClickListener true
             }
             val dialog = AlertDialog.Builder(requireContext()).setNegativeButton("বাতিল", null)

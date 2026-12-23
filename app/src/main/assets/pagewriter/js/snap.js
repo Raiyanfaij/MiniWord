@@ -8,3 +8,9 @@ const Snap={
  restore(){document.body.classList.remove('snap');Page.scale=0;Page.apply()}
 };
 document.head.insertAdjacentHTML('beforeend','<style>body.snap header,body.snap footer,body.snap #findBar{display:none!important}body.snap #desk{padding:0;overflow:hidden}body.snap #paper{margin:0 auto}</style>');
+
+acts.pdfprint=acts.pdf;
+acts.pdf=()=>{if(!(window.Android&&Android.exportPdfVector))return acts.pdfprint();
+ preparePrint();const{w,h}=Page.dims();
+ Promise.all([...ed.querySelectorAll('img')].map(i=>i.decode().catch(()=>{}))).then(()=>setTimeout(()=>Android.exportPdfVector($('#title').value||'document',w,h),300))};
+for(const[t,a]of[['Print','pdfprint']]){const b=document.createElement('button');b.textContent=t;b.onpointerdown=e=>e.preventDefault();b.onclick=()=>acts[a]();$('#file').append(b)}

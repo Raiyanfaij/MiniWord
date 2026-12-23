@@ -52,6 +52,14 @@ object Projects {
         return file
     }
 
+    /** A copy of the project in the cache named after its title: the format that keeps everything. */
+    fun toPwdoc(context: Context, project: File): File {
+        val name = title(project)
+        val out = File(context.cacheDir, "shared").apply { mkdirs() }
+        return File(out, name.replace(Regex("[/\\\\:*?\"<>|]"), "_").take(60) + ".pwdoc")
+            .also { it.writeBytes(project.readBytes()) }
+    }
+
     /** Builds a standalone HTML copy of a project in the cache, ready to share. */
     fun toHtml(context: Context, project: File): File {
         val doc = JSONObject(project.readText())
@@ -70,7 +78,7 @@ object Projects {
                     "@page{size:$paper;margin:${mm("top")} ${mm("right")} ${mm("bottom")} ${mm("left")}}" +
                     "body{font:12pt/1.5 serif;padding:12px}table{width:100%;border-collapse:collapse}" +
                     "td{border:1px solid #333;padding:4px}img{max-width:100%}.pb{page-break-after:always}" +
-                    "</style></head><body>${doc.optString("html")}</body></html>"
+                    "${doc.optString("css")}</style></head><body>${doc.optString("html")}</body></html>"
             )
         }
     }

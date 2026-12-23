@@ -20,6 +20,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.faij.miniword.databinding.ActivityEditorBinding
 import android.graphics.Bitmap
+import android.print.WebPdf
+import android.view.WindowManager
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.view.PixelCopy
@@ -37,6 +39,31 @@ class EditorActivity : AppCompatActivity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingText: String? = null
     private var publishStarted = false
+    private var pdfDialog: androidx.appcompat.app.AlertDialog? = null
+    private var pdfFile: File? = null
+
+    private val savePdf =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            val uri = it.data?.data
+            val source = pdfFile
+            if (it.resultCode == RESULT_OK && uri != null && source != null) {
+                val ok = runCatching {
+                    contentResolver.openOutputStream(uri, "wt")!!.use { out ->
+                        source.inputStream().use { input -> input.copyTo(out) }
+                    }
+                }.isSuccess
+                toast(if (ok) "PDF সেভ হয়েছে" else "PDF সেভ করা যায়নি")
+                if (ok) {
+                    runCatching {
+                        startActivity(
+                            Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        )
+                    }
+                }
+            }
+            pdfFile = null
+        }
     private val project: File by lazy {
         val name = intent.getStringExtra("file") ?: "doc_${System.currentTimeMillis()}.pwdoc"
         intent.putExtra("file", name)
@@ -167,6 +194,10 @@ class EditorActivity : AppCompatActivity() {
     }
 
     inner class Bridge {
+
+        @JavascriptInterface
+        fun exportPdfVector(name: String, w: Double, h: Double) = runOnUiThread { vectorPdf(name, w, h) }
+
         @JavascriptInterface
         fun fonts(): String = org.json.JSONArray(Fonts.list(this@EditorActivity)).toString()
 
@@ -260,6 +291,59 @@ class EditorActivity : AppCompatActivity() {
         if (cancel != null) dialog.setNegativeButton("বাতিল") { _, _ -> cancel() }
         dialog.show()
         return true
+    }
+
+    // ---- Export PDF (real text, sharp at any zoom): the page engine writes the file directly ----
+
+    private fun vectorPdf(name: String, w: Double, h: Double) {
+        val known = when (minOf(w, h).roundToInt() to maxOf(w, h).roundToInt()) {
+            210 to 297 -> PrintAttributes.MediaSize.ISO_A4
+            148 to 210 -> PrintAttributes.MediaSize.ISO_A5
+            216 to 356 -> PrintAttributes.MediaSize.NA_LEGAL
+            216 to 279 -> PrintAttributes.MediaSize.NA_LETTER
+            else -> PrintAttributes.MediaSize.ISO_A4
+        }
+        val attributes = PrintAttributes.Builder()
+            .setMediaSize(if (w > h) known.asLandscape() else known.asPortrait())
+            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+            .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
+            .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+            .build()
+        val file = File(cacheDir, "vector.pdf")
+        file.delete()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        pdfDialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setMessage("PDF তৈরি হচ্ছে… একটু অপেক্ষা করুন").setCancelable(false).show()
+        val finished = { error: String? ->
+            runOnUiThread {
+                binding.webView.evaluateJavascript("Page.apply()", null)
+                endPdf(null)
+                if (error == null && file.length() > 200) {
+                    pdfFile = file
+                    val safe = Projects.title(project).replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                    savePdf.launch(
+                        Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/pdf").putExtra(Intent.EXTRA_TITLE, "$safe.pdf")
+                    )
+                } else {
+                    val reason = error ?: "ফাইলটি খালি এসেছে"
+                    androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle("সরাসরি PDF হয়নি")
+                        .setMessage("কারণ: $reason")
+                        .setPositiveButton("ঠিক আছে", null).show()
+                }
+            }
+        }
+        // WebPdf lives in android.print; if the phone refuses it, we report instead of crashing
+        runCatching { WebPdf.write(binding.webView, name, attributes, file) { error -> finished(error) } }
+            .onFailure { finished(it.toString()) }
+    }
+
+    private fun endPdf(message: String?) {
+        pdfDialog?.dismiss()
+        pdfDialog = null
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (message != null) toast(message)
     }
 
     // ---- Post to Template: picture of page 1, a title, then upload ----

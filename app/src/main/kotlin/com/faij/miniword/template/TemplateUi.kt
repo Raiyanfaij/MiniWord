@@ -28,7 +28,7 @@ object TemplateUi {
         Intent(context, ChannelActivity::class.java).putExtra("userId", userId).putExtra("channel", channel)
     )
 
-    fun stats(t: Template) = (if (t.isPublic) "" else "🔒 প্রাইভেট · ") + "⬇ ${t.downloads}"
+    fun stats(t: Template) = "${t.downloads} বার ডাউনলোড" + (if (t.isPublic) "" else " · 🔒 প্রাইভেট")
 
     /** Title + Public/Private choice, used for posting and for editing. */
     fun ask(
@@ -92,13 +92,16 @@ class TemplateGridAdapter(
         val t = items[position]
         val b = holder.b
         b.tvTitle.text = t.title
-        b.tvMeta.text = TemplateUi.stats(t)
-        b.tvChannel.text = if (showChannel) t.channel else ""
+        b.tvCount.text = t.downloads.toString()
+        b.tvPrivate.visibility = if (t.isPublic) View.GONE else View.VISIBLE
+        b.tvChannel.text = t.channel
+        b.tvAvatarMini.text = t.channel.trim().take(1).uppercase()
         if (showChannel) {
-            b.tvChannel.setOnClickListener { onChannel(t) }
+            b.channelBox.visibility = View.VISIBLE
+            b.channelBox.setOnClickListener { onChannel(t) }
         } else {
-            b.tvChannel.setOnClickListener(null)
-            b.tvChannel.isClickable = false
+            b.channelBox.visibility = View.GONE
+            b.channelBox.setOnClickListener(null)
         }
         Previews.load(t.previewPath, b.ivPreview)
         b.root.setOnClickListener { onOpen(t) }

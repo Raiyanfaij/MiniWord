@@ -3,7 +3,10 @@
     <ImageView android:id="@+id/ivPreview" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="#EEEEEE" android:scaleType="fitCenter" android:contentDescription="Preview" />
     <TextView android:id="@+id/tvTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textSize="20sp" android:textStyle="bold" />
     <TextView android:id="@+id/tvAuthor" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingVertical="6dp" android:textColor="#1D4E89" android:textStyle="bold" />
-    <TextView android:id="@+id/tvStats" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:textColor="#666666" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="Downloads" android:src="@drawable/ic_download_count" android:tint="#7A7A7A" />
+        <TextView android:id="@+id/tvStats" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:textColor="#666666" />
+    </LinearLayout>
     <ProgressBar android:id="@+id/progress" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal" android:visibility="gone" />
     <com.google.android.material.button.MaterialButton android:id="@+id/btnDownload" android:layout_width="match_parent" android:layout_height="56dp" android:text="ডাউনলোড (এডিটরে খুলুন)" />
     <com.google.android.material.button.MaterialButton android:id="@+id/btnDelete" style="?attr/materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="56dp" android:text="আমার পোস্ট মুছুন" android:visibility="gone" />
